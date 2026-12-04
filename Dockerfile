@@ -31,9 +31,11 @@ WORKDIR /app
 # Copy installed packages from builder
 COPY --from=builder /runtime /usr/local
 
-# Copy application source
+# Copy application source and pre-trained pipeline artifacts
+# (Re-run `python -m src.train` locally to regenerate .joblib and metrics.json)
 COPY app.py                          ./app.py
 COPY final_attrition_pipeline.joblib ./final_attrition_pipeline.joblib
+COPY artifacts/                      ./artifacts/
 COPY src/                            ./src/
 COPY .streamlit/                     ./.streamlit/
 

@@ -6,3 +6,6 @@ jupyter
 nbconvert
 ipykernel
 scikit-learn
+joblib
+plotly
+streamlit

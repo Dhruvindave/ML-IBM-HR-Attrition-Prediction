@@ -25,6 +25,7 @@ ENV/
 *.pkl
 *.pickle
 *.joblib
+!final_attrition_pipeline.joblib
 *.h5
 *.hdf5
 *.keras
