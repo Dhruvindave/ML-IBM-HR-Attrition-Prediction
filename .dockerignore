@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environment
+venv/
+.venv/
+env/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Machine learning artifacts — exclude generated model directories but NOT
+# the trained pipeline file (final_attrition_pipeline.joblib) at project root
+/data/
+/datasets/
+/models/
+/outputs/
+/logs/
+
+# Secrets
+.env
+.env.*
+*.key
+*.pem
+secrets/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Docker build cache / temp
+.dockerignore
+
+# Git
+.git/
+
+# Streamlit local cache
+.streamlit/secrets.toml
