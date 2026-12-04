@@ -4,77 +4,23 @@ model_utils.py
 Shared utilities for the IBM HR Attrition prediction app.
 
 Contains:
-  - engineer_features()  — identical to the notebook definition
+  - engineer_features()     — re-exported from src.features (single source of truth)
   - build_employee_record() — fills in dataset-level defaults for
     features not exposed in the UI
 """
 
-import numpy as np
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
 import pandas as pd
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-# ---------------------------------------------------------------------------
-# Feature engineering  (mirror of main.ipynb — do NOT modify independently)
-# ---------------------------------------------------------------------------
-
-def engineer_features(data: pd.DataFrame) -> pd.DataFrame:
-    """
-    Create meaningful modeling features from the IBM HR Attrition dataset.
-
-    The input DataFrame is never modified.
-    """
-    features = data.copy()
-
-    # ------------------------------------------------------------------
-    # 1. Remove identifiers, constants, and EDA-only derived columns
-    # ------------------------------------------------------------------
-    drop_columns = [
-        "AttritionNumeric",
-        "IncomeBucket",
-        "DistanceGroup",
-        "TenureGroup",
-        "EmployeeNumber",
-        "EmployeeCount",
-        "StandardHours",
-        "Over18",
-    ]
-    features = features.drop(columns=drop_columns, errors="ignore")
-
-    # ------------------------------------------------------------------
-    # 2. Career / tenure features
-    # ------------------------------------------------------------------
-    features["YearsBeforeCurrentCompany"] = (
-        features["TotalWorkingYears"] - features["YearsAtCompany"]
-    )
-
-    company_tenure = features["YearsAtCompany"].replace(0, np.nan)
-    features["RoleTenureRatio"]     = features["YearsInCurrentRole"]        / company_tenure
-    features["ManagerTenureRatio"]  = features["YearsWithCurrManager"]      / company_tenure
-    features["PromotionGapRatio"]   = features["YearsSinceLastPromotion"]   / company_tenure
-
-    # ------------------------------------------------------------------
-    # 3. Age representation
-    # ------------------------------------------------------------------
-    features["AgeGroup"] = pd.cut(
-        features["Age"],
-        bins=[17, 29, 39, 49, 60],
-        labels=["<30", "30-39", "40-49", "50+"],
-        include_lowest=True,
-    )
-
-    # ------------------------------------------------------------------
-    # 4. EDA-driven interaction features
-    # ------------------------------------------------------------------
-    overtime = features["OverTime"].eq("Yes")
-    young    = features["Age"].lt(30)
-    single   = features["MaritalStatus"].eq("Single")
-
-    features["YoungWithOverTime"]       = (young & overtime).astype("int8")
-    features["SingleWithOverTime"]      = (single & overtime).astype("int8")
-    features["YoungSingleWithOverTime"] = (young & single & overtime).astype("int8")
-
-    return features
-
+from src.features import engineer_features  # noqa: E402, F401
 
 # ---------------------------------------------------------------------------
 # Dataset-level median / mode defaults (computed from employee_attrition.csv)
@@ -109,7 +55,7 @@ CATEGORICAL_DEFAULTS = {
 def build_employee_record(ui_inputs: dict) -> pd.DataFrame:
     """
     Merge user-supplied UI inputs with dataset-level defaults to produce
-    a complete single-row DataFrame ready for engineer_features().
+    a complete single-row DataFrame ready for the prediction pipeline.
 
     Parameters
     ----------
@@ -127,4 +73,3 @@ def build_employee_record(ui_inputs: dict) -> pd.DataFrame:
     record.update(CATEGORICAL_DEFAULTS)
     record.update(ui_inputs)   # user inputs overwrite defaults
     return pd.DataFrame([record])
-

@@ -14,12 +14,14 @@ Layout:
   • Footer / methodology note
 """
 
+import json
 import sys
 import pathlib
 
-# Make `src/` importable without installing the package
+# Make project root (`src.*`) importable without installing the package
 ROOT = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 import joblib
 import numpy as np
@@ -27,7 +29,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
 import streamlit as st
-from model_utils import build_employee_record, engineer_features
+from src.model_utils import build_employee_record
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Page config
@@ -213,11 +215,39 @@ def load_dataset():
     return pd.read_csv(ROOT / "src" / "data" / "employee_attrition.csv")
 
 
+@st.cache_data(show_spinner=False)
+def load_metrics():
+    metrics_file = ROOT / "artifacts" / "metrics.json"
+    if metrics_file.exists():
+        return json.loads(metrics_file.read_text(encoding="utf-8"))
+    return {}
+
+
 pipeline = load_pipeline()
 df_ref   = load_dataset()
+metrics_meta = load_metrics()
+tuned_test_metrics = metrics_meta.get("test_evaluation_tuned", {}).get("metrics", {})
 
 # Pre-compute dataset attrition rate for benchmarking
 DATASET_ATTRITION_RATE = df_ref["Attrition"].eq("Yes").mean()
+
+# Tuned binary classification threshold (F2-optimized via TunedThresholdClassifierCV)
+ATTRITION_THRESHOLD = float(metrics_meta.get("tuned_threshold", 0.23))
+MEDIUM_RISK_THRESHOLD = float(
+    metrics_meta.get("medium_risk_threshold", ATTRITION_THRESHOLD / 2.0)
+)
+HERO_ROC_AUC = float(tuned_test_metrics.get("roc_auc", 0.8099))
+HERO_ACCURACY = float(tuned_test_metrics.get("accuracy", 0.7857))
+HERO_RECALL = float(tuned_test_metrics.get("recall", 0.6170))
+
+
+def get_risk_tier(prob: float):
+    """Map predicted attrition probability to tier label, CSS class, emoji, and gauge color."""
+    if prob >= ATTRITION_THRESHOLD:
+        return "High Risk", "risk-high", "🔴", "#f87171"
+    if prob >= MEDIUM_RISK_THRESHOLD:
+        return "Medium Risk", "risk-medium", "🟡", "#fbbf24"
+    return "Low Risk", "risk-low", "🟢", "#34d399"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -228,6 +258,9 @@ def get_top_drivers(pipeline, X_single: pd.DataFrame, top_n: int = 8):
     Compute per-feature contribution using LR coefficients × transformed values.
     Returns a DataFrame with columns [feature, contribution, direction].
     """
+    if "feature_engineering" in pipeline.named_steps:
+        X_single = pipeline.named_steps["feature_engineering"].transform(X_single)
+
     pre   = pipeline.named_steps["preprocessor"]
     model = pipeline.named_steps["model"]
 
@@ -266,12 +299,13 @@ with col_logo:
     st.markdown("<div style='padding-top:0.6rem;font-size:3rem;'>🔮</div>",
                 unsafe_allow_html=True)
 with col_title:
-    st.markdown("""
+    st.markdown(f"""
     <div class="hero-title">IBM HR Attrition Risk Predictor</div>
     <div class="hero-sub">
-        Powered by a Logistic Regression pipeline trained on 1,470 IBM HR records.
-        &nbsp;|&nbsp; ROC-AUC <strong>0.810</strong>
-        &nbsp;|&nbsp; Accuracy <strong>86.4%</strong>
+        Powered by a Logistic Regression pipeline trained on {len(df_ref):,} IBM HR records.
+        &nbsp;|&nbsp; ROC-AUC <strong>{HERO_ROC_AUC:.3f}</strong>
+        &nbsp;|&nbsp; Accuracy <strong>{HERO_ACCURACY*100:.1f}%</strong>
+        &nbsp;|&nbsp; Recall <strong>{HERO_RECALL*100:.1f}%</strong>
     </div>
     """, unsafe_allow_html=True)
 
@@ -442,20 +476,14 @@ if submitted:
         "YearsWithCurrManager":    min(3, years_at_company),
     }
 
-    raw_df     = build_employee_record(ui_inputs)
-    engineered = engineer_features(raw_df)
+    raw_df = build_employee_record(ui_inputs)
 
-    prob      = pipeline.predict_proba(engineered)[0, 1]
-    pred      = pipeline.predict(engineered)[0]
-    prob_pct  = prob * 100
+    prob     = pipeline.predict_proba(raw_df)[0, 1]
+    pred     = int(prob >= ATTRITION_THRESHOLD)
+    prob_pct = prob * 100
 
-    # Risk tier
-    if prob >= 0.50:
-        tier, tier_cls, tier_emoji = "High Risk",   "risk-high",   "🔴"
-    elif prob >= 0.25:
-        tier, tier_cls, tier_emoji = "Medium Risk", "risk-medium", "🟡"
-    else:
-        tier, tier_cls, tier_emoji = "Low Risk",    "risk-low",    "🟢"
+    # Risk tier based on tuned 0.23 decision threshold
+    tier, tier_cls, tier_emoji, gauge_color = get_risk_tier(prob)
 
     st.markdown("<hr class='soft-divider'>", unsafe_allow_html=True)
     st.markdown('<div class="section-label">📊 Prediction Results</div>',
@@ -470,7 +498,7 @@ if submitted:
             <div class="risk-pct">{prob_pct:.1f}%</div>
             <div class="risk-label">{tier_emoji} {tier}</div>
             <div style="color:#64748b;font-size:0.75rem;margin-top:0.6rem;">
-                Dataset baseline: {DATASET_ATTRITION_RATE*100:.1f}%
+                Dataset baseline: {DATASET_ATTRITION_RATE*100:.1f}% &nbsp;|&nbsp; Threshold: {ATTRITION_THRESHOLD*100:.0f}%
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -488,7 +516,8 @@ if submitted:
 
     with col_gauge:
         # Plotly gauge
-        gauge_color = "#f87171" if prob >= 0.50 else "#fbbf24" if prob >= 0.25 else "#34d399"
+        med_pct = MEDIUM_RISK_THRESHOLD * 100
+        high_pct = ATTRITION_THRESHOLD * 100
         fig_gauge = go.Figure(go.Indicator(
             mode="gauge+number",
             value=prob_pct,
@@ -500,14 +529,14 @@ if submitted:
                 "bgcolor": "rgba(0,0,0,0)",
                 "bordercolor": "rgba(0,0,0,0)",
                 "steps": [
-                    {"range": [0, 25],  "color": "rgba(52,211,153,0.12)"},
-                    {"range": [25, 50], "color": "rgba(251,191,36,0.12)"},
-                    {"range": [50, 100],"color": "rgba(248,113,113,0.12)"},
+                    {"range": [0, med_pct],    "color": "rgba(52,211,153,0.12)"},
+                    {"range": [med_pct, high_pct], "color": "rgba(251,191,36,0.12)"},
+                    {"range": [high_pct, 100], "color": "rgba(248,113,113,0.12)"},
                 ],
                 "threshold": {
                     "line": {"color": "#e2e8f0", "width": 2},
                     "thickness": 0.75,
-                    "value": DATASET_ATTRITION_RATE * 100,
+                    "value": high_pct,
                 },
             },
             title={"text": "Attrition Probability",
@@ -525,7 +554,7 @@ if submitted:
     with col_drivers:
         # Top risk drivers bar chart
         try:
-            driver_df = get_top_drivers(pipeline, engineered, top_n=8)
+            driver_df = get_top_drivers(pipeline, raw_df, top_n=8)
             colors = ["#f87171" if d == "Risk ↑" else "#34d399"
                       for d in driver_df["direction"]]
             fig_drivers = go.Figure(go.Bar(
