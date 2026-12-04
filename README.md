@@ -53,9 +53,9 @@ All candidate pipelines are evaluated via **Stratified 5-Fold Cross-Validation**
 | --- | ---: | --- |
 | **Logistic Regression** | **0.8453** | `C=1.0`, `class_weight=None` |
 | Random Forest (Logistic Preprocessor) | 0.8118 | `n_estimators=400`, `max_depth=20`, `min_samples_leaf=3` |
-| Random Forest (Tree Preprocessor) | 0.8112 | `n_estimators=400`, `max_depth=None`, `min_samples_leaf=3` |
-| Decision Tree (Tree Preprocessor) | 0.6772 | `max_depth=5`, `min_samples_leaf=1`, `min_samples_split=10` |
-| Decision Tree (Logistic Preprocessor) | 0.6767 | `max_depth=3`, `min_samples_leaf=5`, `class_weight="balanced"` |
+| Random Forest (Tree Preprocessor) | 0.8114 | `n_estimators=400`, `max_depth=None`, `min_samples_leaf=3` |
+| Decision Tree (Tree Preprocessor) | 0.6984 | `max_depth=5`, `min_samples_leaf=1`, `min_samples_split=10` |
+| Decision Tree (Logistic Preprocessor) | 0.6963 | `max_depth=3`, `min_samples_leaf=5`, `class_weight="balanced"` |
 
 ### Held-Out Test Performance (`n = 294`, `47` attrition cases)
 
