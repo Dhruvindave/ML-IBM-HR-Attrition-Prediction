@@ -1,0 +1,13 @@
+# ── Runtime-only packages for the Streamlit app ──────────────────────────────
+# Pinned to match the development environment exactly.
+# Jupyter / notebook packages are excluded — not needed at runtime.
+
+numpy==2.5.3
+pandas==3.0.6
+matplotlib==3.11.2
+seaborn==0.13.2
+scikit-learn==1.9.1
+joblib==1.6.0
+plotly==7.1.0
+streamlit==1.64.0
+
