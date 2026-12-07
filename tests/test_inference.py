@@ -253,3 +253,40 @@ def test_app_business_logic_works_independently_without_loading_prod_model(
     assert list(drivers.columns) == ["feature", "contribution", "abs_contrib", "direction"]
     assert len(drivers) == 5
     assert set(drivers["direction"]).issubset({"Risk ↑", "Risk ↓"})
+
+
+def test_app_performance_summary_and_threshold_comparison_match_metrics_json() -> None:
+    """Dashboard summary helpers accurately parse artifacts/metrics.json and handle missing metadata."""
+    import app
+
+    metrics_data = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+    summary = app.extract_model_performance_summary(metrics_data)
+    cmp_df = app.build_threshold_comparison_df(metrics_data)
+
+    assert summary["has_artifact_metrics"] is True
+    assert summary["tuned_threshold"] == pytest.approx(float(metrics_data["tuned_threshold"]))
+    assert summary["roc_auc"] == pytest.approx(
+        float(metrics_data["test_evaluation_tuned"]["metrics"]["roc_auc"])
+    )
+    assert summary["pr_auc"] == pytest.approx(
+        float(metrics_data["test_evaluation_tuned"]["metrics"]["pr_auc"])
+    )
+    assert summary["tuned_cm"] == metrics_data["test_evaluation_tuned"]["confusion_matrix"]
+    assert len(cmp_df) == 2
+    assert list(cmp_df["Configuration"]) == [
+        "Default (0.5000)",
+        f"F2-Tuned ({float(metrics_data['tuned_threshold']):.4f})",
+    ]
+
+    # Missing or incomplete artifact must fail safely without fabricating metrics
+    assert app.extract_model_performance_summary({}) == {"has_artifact_metrics": False}
+    assert app.build_threshold_comparison_df({}).empty
+    assert app.build_cv_comparison_df({}).empty
+
+    cv_df = app.build_cv_comparison_df(metrics_data)
+    assert len(cv_df) == len(metrics_data["cv_comparison"])
+    assert list(cv_df.columns) == [
+        "Candidate Model",
+        "5-Fold CV ROC-AUC",
+        "Selected Hyperparameters",
+    ]

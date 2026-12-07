@@ -191,6 +191,8 @@ pytest --cov=src --cov-report=term-missing
 
 ## Limitations & Responsible Use
 
-- **Synthetic Cross-Sectional Snapshot:** The IBM HR Analytics dataset is a static synthetic dataset without hire/exit timestamps or distinction between voluntary resignation and involuntary turnover.
+- **Dataset Provenance & Licensing:** Uses a redistributed copy (`src/data/employee_attrition.csv`) of the fictional **IBM HR Analytics Employee Attrition & Performance** dataset (`WA_Fn-UseC_-HR-Employee-Attrition.csv`), created by IBM data scientists for IBM Watson Analytics. Because the original IBM Watson Analytics Community portal is retired, primary IBM license terms remain unverified; public mirrors ([Kaggle](https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset), [IBM/employee-attrition-aif360](https://github.com/IBM/employee-attrition-aif360)) list the CSV under ODbL/DbCL. Full provenance and data-relevance analysis is documented in [`docs/problem_specification.md`](docs/problem_specification.md).
+- **Synthetic Cross-Sectional Snapshot:** The IBM HR Analytics dataset is a static synthetic dataset without hire/exit timestamps or distinction between voluntary resignation and involuntary turnover, and does not represent Michelin or any real organization's workforce.
+- **Uncalibrated Model Scores:** Predicted values are uncalibrated `predict_proba` scores used with an F2-tuned decision threshold (`0.17143`), not calibrated probabilities of future departure.
 - **Non-Causal Explanations:** Log-odds feature contributions reflect learned model associations, not causal impact.
 - **Demographic Attributes:** The raw dataset includes `Age`, `Gender`, and `MaritalStatus`; this project is intended for educational and exploratory analysis only and must not be used as an automated employment decision tool.

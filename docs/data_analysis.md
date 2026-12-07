@@ -22,7 +22,9 @@ The analysis uses the IBM HR Analytics Employee Attrition dataset.
 | Employees who stayed | 1,233 |
 | Overall attrition rate | 16.1% |
 
-The dataset contains employee demographics, job information, compensation, work conditions, satisfaction ratings, and tenure-related attributes.
+The dataset contains employee demographics, job information, compensation, work conditions, satisfaction ratings, and tenure-related attributes (26 integer columns and 9 string/categorical columns; 0 missing values and 0 duplicate rows).
+
+> **Provenance & Licensing Note:** This local copy (`src/data/employee_attrition.csv`) is a redistributed synthetic IBM Watson Analytics sample dataset (`WA_Fn-UseC_-HR-Employee-Attrition.csv`). Because the original IBM Watson Analytics Community page is retired, primary IBM license terms remain unverified, while public mirrors ([Kaggle](https://www.kaggle.com/datasets/pavansubhash/ibm-hr-analytics-employee-attrition-performance), [IBM/employee-attrition-aif360](https://github.com/IBM/employee-attrition-aif360)) list the CSV under ODbL/DbCL. See [docs/problem_specification.md](problem_specification.md#82-dataset-provenance-attribution-and-licensing) for full provenance, data relevance, and generalization boundaries.
 
 ## 3. Descriptive Analysis
 

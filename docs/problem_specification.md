@@ -531,15 +531,28 @@ This project uses the IBM HR Analytics Employee Attrition dataset for explorator
 
 The dataset is a benchmark for demonstrating machine-learning techniques. It does not contain actual Michelin employee records and should not be interpreted as representative of Michelin's workforce.
 
-### 8.2 Dataset Provenance
+### 8.2 Dataset Provenance, Attribution, and Licensing
 
-The dataset is commonly distributed as the IBM HR Analytics Employee Attrition dataset through public dataset repositories, including Kaggle.
+To maintain traceability, the project distinguishes between the **original dataset source**, **attribution**, **original license status**, and **redistribution terms**:
 
-It is described as synthetic employee data rather than an extract of an actual organization's workforce records.
+| Provenance dimension | Verified status / details |
+|---|---|
+| **Original dataset name** | IBM HR Analytics Employee Attrition & Performance (`WA_Fn-UseC_-HR-Employee-Attrition.csv`) |
+| **Original creator / publisher** | Created by IBM data scientists as a fictional/synthetic sample dataset for **IBM Watson Analytics** (historically published on the IBM Watson Analytics Community blog at `https://www.ibm.com/communities/analytics/watson-analytics-blog/hr-employee-attrition/`, which has since been retired and is no longer live). |
+| **Repository copy** | Redistributed local CSV stored at `src/data/employee_attrition.csv` (1,470 rows, 35 columns; 0 missing values, 0 duplicate rows). |
+| **Known public redistributions** | Kaggle: [`pavansubhash/ibm-hr-analytics-employee-attrition-performance`](https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset) (explicitly attributing IBM Watson Analytics as the original source); IBM GitHub: [`IBM/employee-attrition-aif360`](https://github.com/IBM/employee-attrition-aif360). |
+| **Original IBM publisher license** | **Unverified.** Because the original IBM Watson Analytics Community page is no longer live, primary IBM-issued license text for that original upload cannot be independently verified. |
+| **Redistribution terms** | Both the Kaggle redistribution listing and `IBM/employee-attrition-aif360` distribute the dataset CSV under the **Open Database License (ODbL)** / **Database Contents License (DbCL)** (whereas repository code in `IBM/employee-attrition-aif360` is licensed under Apache-2.0). These redistribution terms apply to those mirrors and do not establish an independently verified primary license from the retired IBM community portal. |
 
-The project should retain the original dataset attribution and document the specific source URL and applicable usage or licensing terms in its repository.
+No claim is made that the dataset was collected from Michelin or that its statistical characteristics represent any real organization's workforce.
 
-No claim is made that the dataset was collected from Michelin or that its statistical characteristics represent any particular organization's workforce.
+### 8.2.1 Data Relevance, Representativeness, and Decision Suitability
+
+The project explicitly separates **analytical relevance**, **workforce representativeness**, and **employment-decision suitability**:
+
+- **Relevance to the analytical problem:** The dataset provides 1,470 labeled employee records across 35 columns (26 integer attributes, 9 string/categorical attributes, and the binary `Attrition` target with 16.12% positive prevalence). It covers core workforce dimensions—demographics (`Age`, `Gender`, `MaritalStatus`), role and organizational structure (`Department`, `JobRole`, `JobLevel`), compensation (`MonthlyIncome`, `PercentSalaryHike`, `StockOptionLevel`), work conditions (`OverTime`, `BusinessTravel`, `DistanceFromHome`), satisfaction scales (`JobSatisfaction`, `EnvironmentSatisfaction`, `RelationshipSatisfaction`, `WorkLifeBalance`, `JobInvolvement`), and tenure (`TotalWorkingYears`, `YearsAtCompany`, `YearsInCurrentRole`, `YearsSinceLastPromotion`, `YearsWithCurrManager`)—making it well suited for demonstrating binary classification, leakage-free preprocessing, feature selection, and recall-oriented threshold tuning.
+- **Representativeness of a real workforce:** Because the dataset is a synthetic, cross-sectional sample created for software demonstration, it is **not** representative of Michelin's workforce or any actual employer. In addition to lacking timestamps and departure causes, several fields exhibit synthetic artifacts (such as `PerformanceRating` restricted to `{3, 4}` and uncorrelated rate fields `DailyRate`, `HourlyRate`, and `MonthlyRate`, which are removed in Level-1 feature selection).
+- **Suitability for actual employment decisions:** **Not suitable.** Findings and model scores are valid only as an educational and methodological demonstration on this benchmark dataset and must never be used to make or automate real HR or employment decisions.
 
 ### 8.3 Target Distribution
 
