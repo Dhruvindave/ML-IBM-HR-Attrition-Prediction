@@ -16,15 +16,69 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardSc
 
 TARGET_COLUMN = "Attrition"
 
+LEVEL1_REMOVED_RAW_COLS = [
+    "EmployeeNumber",
+    "EmployeeCount",
+    "StandardHours",
+    "Over18",
+    "DailyRate",
+    "HourlyRate",
+    "MonthlyRate",
+    "PerformanceRating",
+]
+
+LEVEL2_REMOVED_ENGINEERED_COLS = [
+    "YearsBeforeCurrentCompany",
+]
+
+FINAL_RAW_FEATURES = [
+    "Age",
+    "BusinessTravel",
+    "Department",
+    "DistanceFromHome",
+    "Education",
+    "EducationField",
+    "EnvironmentSatisfaction",
+    "Gender",
+    "JobInvolvement",
+    "JobLevel",
+    "JobRole",
+    "JobSatisfaction",
+    "MaritalStatus",
+    "MonthlyIncome",
+    "NumCompaniesWorked",
+    "OverTime",
+    "PercentSalaryHike",
+    "RelationshipSatisfaction",
+    "StockOptionLevel",
+    "TotalWorkingYears",
+    "TrainingTimesLastYear",
+    "WorkLifeBalance",
+    "YearsAtCompany",
+    "YearsInCurrentRole",
+    "YearsSinceLastPromotion",
+    "YearsWithCurrManager",
+]
+
+FINAL_ENGINEERED_FEATURES = [
+    "RoleTenureRatio",
+    "ManagerTenureRatio",
+    "PromotionGapRatio",
+    "AgeGroup",
+    "YoungWithOverTime",
+    "SingleWithOverTime",
+    "YoungSingleWithOverTime",
+]
+
+FINAL_SELECTED_FEATURES = FINAL_RAW_FEATURES + FINAL_ENGINEERED_FEATURES
+
 DROP_COLUMNS = [
     "AttritionNumeric",
     "IncomeBucket",
     "DistanceGroup",
     "TenureGroup",
-    "EmployeeNumber",
-    "EmployeeCount",
-    "StandardHours",
-    "Over18",
+    *LEVEL1_REMOVED_RAW_COLS,
+    *LEVEL2_REMOVED_ENGINEERED_COLS,
 ]
 
 ORDINAL_COLS = [
@@ -54,17 +108,34 @@ AGE_BINS = [17, 29, 39, 49, 60]
 AGE_LABELS = ["<30", "30-39", "40-49", "50+"]
 
 
-def engineer_features(data: pd.DataFrame) -> pd.DataFrame:
+def engineer_features(
+    data: pd.DataFrame, apply_level2_selection: bool = True
+) -> pd.DataFrame:
     """
     Create modeling features from raw IBM HR Attrition records.
 
     The input DataFrame is never modified in place, and the transform is
     safe on both raw records and already-engineered feature frames.
+
+    Parameters
+    ----------
+    data : pd.DataFrame
+        Raw or partially engineered IBM HR Attrition records.
+    apply_level2_selection : bool, default True
+        When True (default for all downstream training and inference), drops
+        ``LEVEL2_REMOVED_ENGINEERED_COLS`` so the returned frame matches
+        ``FINAL_SELECTED_FEATURES``. Set False during Level-2 selection to
+        inspect all generated engineered features.
     """
     features = data.copy()
 
-    # 1. Remove identifiers, constants, and EDA-only derived columns
-    features = features.drop(columns=DROP_COLUMNS, errors="ignore")
+    # 1. Remove EDA-only derived columns and Level-1 removed raw columns
+    level1_and_eda_drops = [
+        col
+        for col in DROP_COLUMNS
+        if col not in LEVEL2_REMOVED_ENGINEERED_COLS
+    ]
+    features = features.drop(columns=level1_and_eda_drops, errors="ignore")
 
     # 2. Career / tenure features
     features["YearsBeforeCurrentCompany"] = (
@@ -106,6 +177,11 @@ def engineer_features(data: pd.DataFrame) -> pd.DataFrame:
     features["YoungWithOverTime"] = (young & overtime).astype("int8")
     features["SingleWithOverTime"] = (single & overtime).astype("int8")
     features["YoungSingleWithOverTime"] = (young & single & overtime).astype("int8")
+
+    if apply_level2_selection:
+        features = features.drop(
+            columns=LEVEL2_REMOVED_ENGINEERED_COLS, errors="ignore"
+        )
 
     return features
 
