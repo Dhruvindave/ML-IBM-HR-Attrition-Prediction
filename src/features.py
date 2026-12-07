@@ -104,7 +104,9 @@ CATEGORICAL_COLS = [
     "OverTime",
 ]
 
-AGE_BINS = [17, 29, 39, 49, 60]
+MIN_EMPLOYEE_AGE = 18
+MAX_EMPLOYEE_AGE = 120
+AGE_BINS = [MIN_EMPLOYEE_AGE, 29, 39, 49, np.inf]
 AGE_LABELS = ["<30", "30-39", "40-49", "50+"]
 
 
@@ -162,6 +164,16 @@ def engineer_features(
     )
 
     # 3. Age representation
+    non_null_ages = features["Age"].dropna()
+    invalid_ages = non_null_ages[
+        (non_null_ages < MIN_EMPLOYEE_AGE) | (non_null_ages > MAX_EMPLOYEE_AGE)
+    ]
+    if not invalid_ages.empty:
+        raise ValueError(
+            f"Age must be between {MIN_EMPLOYEE_AGE} and {MAX_EMPLOYEE_AGE}; "
+            f"received out-of-range values: {invalid_ages.tolist()}"
+        )
+
     features["AgeGroup"] = pd.cut(
         features["Age"],
         bins=AGE_BINS,

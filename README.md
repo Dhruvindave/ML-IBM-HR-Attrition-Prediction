@@ -45,35 +45,35 @@ ML-IBM-HR-Attrition-Prediction/
 
 ## Model Comparison & Evaluation
 
-All candidate pipelines are evaluated via **Stratified 5-Fold Cross-Validation** (`random_state=42`) on the training split (`n = 1,176`) optimizing **ROC-AUC**.
+All candidate pipelines are evaluated via **Stratified 5-Fold Cross-Validation** (`random_state=42`) on the training split (`n = 1,176`) optimizing **ROC-AUC**. Authoritative metrics and tuned thresholds are persisted in [`artifacts/metrics.json`](artifacts/metrics.json) and consumed dynamically by `src/evaluate.py` and `app.py`.
 
 ### Cross-Validation Model Selection
 
 | Model Variant | CV ROC-AUC | Selected Hyperparameters |
 | --- | ---: | --- |
-| **Logistic Regression** | **0.8453** | `C=1.0`, `class_weight=None` |
-| Random Forest (Logistic Preprocessor) | 0.8118 | `n_estimators=400`, `max_depth=20`, `min_samples_leaf=3` |
-| Random Forest (Tree Preprocessor) | 0.8114 | `n_estimators=400`, `max_depth=None`, `min_samples_leaf=3` |
-| Decision Tree (Tree Preprocessor) | 0.6984 | `max_depth=5`, `min_samples_leaf=1`, `min_samples_split=10` |
-| Decision Tree (Logistic Preprocessor) | 0.6963 | `max_depth=3`, `min_samples_leaf=5`, `class_weight="balanced"` |
+| **Logistic Regression** | **0.8501** | `C=1.0`, `class_weight=None` |
+| Random Forest (Tree Preprocessor) | 0.8214 | `n_estimators=200`, `max_depth=20`, `min_samples_leaf=1` |
+| Random Forest (Logistic Preprocessor) | 0.8210 | `n_estimators=200`, `max_depth=20`, `min_samples_leaf=1` |
+| Decision Tree (Logistic Preprocessor) | 0.7008 | `max_depth=5`, `min_samples_leaf=5`, `min_samples_split=2` |
+| Decision Tree (Tree Preprocessor) | 0.7008 | `max_depth=5`, `min_samples_leaf=5`, `min_samples_split=2` |
 
 ### Held-Out Test Performance (`n = 294`, `47` attrition cases)
 
-Because missing an actual leaver (False Negative) is typically costlier than a proactive retention check-in (False Positive), the decision threshold was tuned via 5-fold `TunedThresholdClassifierCV` optimizing **F2-score** (`tuned_threshold = 0.2119`, CV `F2 = 0.6438`).
+Because missing an actual leaver (False Negative) is typically costlier than a proactive retention check-in (False Positive), the decision threshold was tuned via 5-fold `TunedThresholdClassifierCV` optimizing **F2-score** (`tuned_threshold = 0.17143`, CV `F2 = 0.6527`).
 
-| Metric | Default Threshold (`0.5000`) | Tuned F2 Threshold (`0.2119`) |
+| Metric | Default Threshold (`0.5000`) | Tuned F2 Threshold (`0.1714`) |
 | --- | ---: | ---: |
-| **ROC-AUC** | 0.8121 | **0.8121** |
-| **PR-AUC** | 0.5762 | **0.5762** |
-| **Accuracy** | 87.41% | 80.61% |
-| **Precision (Attrition)** | 65.63% | 42.65% |
-| **Recall (Attrition)** | 44.68% (`21/47`) | **61.70% (`29/47`)** |
-| **F1-score** | 0.5316 | 0.5043 |
-| **F2-score** | 0.4773 | **0.5664** |
-| **Log Loss** | 0.3573 | 0.3573 |
-| **Brier Score** | 0.1008 | 0.1008 |
+| **ROC-AUC** | 0.8153 | **0.8153** |
+| **PR-AUC** | 0.5743 | **0.5743** |
+| **Accuracy** | 86.73% | 76.87% |
+| **Precision (Attrition)** | 62.50% | 37.35% |
+| **Recall (Attrition)** | 42.55% (`20/47`) | **65.96% (`31/47`)** |
+| **F1-score** | 0.5063 | 0.4769 |
+| **F2-score** | 0.4545 | **0.5720** |
+| **Log Loss** | 0.3551 | 0.3551 |
+| **Brier Score** | 0.1002 | 0.1002 |
 
-At the tuned `0.2119` threshold, the test confusion matrix is `TN=208, FP=39, FN=18, TP=29`.
+At the tuned `0.17143` threshold, the test confusion matrix is `TN=195, FP=52, FN=16, TP=31`.
 
 ---
 
@@ -119,6 +119,63 @@ docker run -p 8504:8504 ibm-hr-attrition
 ```
 
 Then open [http://localhost:8504](http://localhost:8504).
+
+---
+
+## Automated Testing & CI
+
+The project uses **pytest** (with **pytest-cov** for coverage reporting) to validate feature engineering, UI record preparation, preprocessing transformations, inference & threshold logic, and reproducible training orchestration using fast, deterministic synthetic fixtures.
+
+### Install Testing Dependencies
+
+Installing the full development environment includes `pytest` and `pytest-cov`:
+
+```bash
+pip install -r requirements.txt
+```
+
+Or add testing tools on top of the lean runtime requirements:
+
+```bash
+pip install -r requirements-app.txt pytest pytest-cov
+```
+
+### Run the Test Suite
+
+Run the complete test suite:
+
+```bash
+pytest -v
+```
+
+Run an individual test module:
+
+```bash
+pytest tests/test_features.py -v
+```
+
+Run with source-code coverage reporting:
+
+```bash
+pytest --cov=src --cov-report=term-missing
+```
+
+### What the Test Suite Validates
+
+- [`tests/test_features.py`](tests/test_features.py): `engineer_features()` tenure ratio math, zero-tenure (`YearsAtCompany == 0`) `0.0` ratio safety, `AgeGroup` bin boundaries, `OverTime` interaction flags, schema selection (`FINAL_SELECTED_FEATURES`), immutability, and idempotency.
+- [`tests/test_model_utils.py`](tests/test_model_utils.py): `build_employee_record()` single-row DataFrame construction, dataset-level default imputation, explicit UI override preservation, dtypes, and invalid-input handling.
+- [`tests/test_preprocessing.py`](tests/test_preprocessing.py): `get_feature_groups()` and `build_preprocessor()` integration via `FunctionTransformer`, unseen categorical handling (`OneHotEncoder(handle_unknown="ignore")`), missing-value imputation, and train/inference transformation consistency.
+- [`tests/test_inference.py`](tests/test_inference.py): Pipeline serialization round-trip consistency, single/batch probability bounds and class predictions, `resolve_threshold()` / `evaluate_pipeline()` threshold behavior, and `app.py` tuned risk-tier logic (`ATTRITION_THRESHOLD`, `get_risk_tier()`, `get_top_drivers()`).
+- [`tests/test_training.py`](tests/test_training.py): `build_model_pipeline()`, `get_candidate_specs()`, `train_and_evaluate()` orchestration (with `GridSearchCV` mocked) on synthetic data, artifact creation, metrics JSON schema, and `random_state` determinism.
+
+### GitHub Actions CI
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) automatically runs on pushes and pull requests to `master`:
+
+1. Checks out the repository and sets up Python 3.12.
+2. Installs pinned application and testing dependencies (`requirements-app.txt`, `pytest`, `pytest-cov`).
+3. Executes `pytest -v --cov=src --cov-report=term-missing`.
+4. Validates the container image build via `docker build -t hr-attrition-test .`.
 
 ---
 

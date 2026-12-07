@@ -196,21 +196,21 @@ The theoretical model configurations were aligned with the actual scikit-learn i
 
 **Decision Tree**
 - Splitting criterion: Gini impurity (default)
-- Tree depth: 3 or 5, depending on the preprocessing configuration
-- Minimum samples per leaf: 1 or 5
-- Minimum samples required to split: 10 for the tree-preprocessing variant
-- Class weighting: Balanced for the logistic-preprocessing variant
+- Tree depth: 5
+- Minimum samples per leaf: 5
+- Minimum samples required to split: 2
+- Class weighting: None
 
 **Random Forest**
-- Number of estimators: 400
-- Maximum depth: 20 for the logistic-preprocessing variant; unrestricted for the tree-preprocessing variant
-- Minimum samples per leaf: 3
+- Number of estimators: 200
+- Maximum depth: 20
+- Minimum samples per leaf: 1
 - Feature sampling: Square root of the available features (default)
 - Bootstrap sampling: Enabled (default)
 
 The hyperparameters were selected through GridSearchCV using stratified five-fold cross-validation, with ROC-AUC as the optimization metric.
 
-Note: Parameters described as defaults were not independently optimized unless explicitly included in the hyperparameter grid.
+Note: Parameters described as defaults were not independently optimized unless explicitly included in the hyperparameter grid. Authoritative model selection and evaluation figures are stored in `artifacts/metrics.json`.
 
 ### 1.6 Comparative Model Evaluation
 
@@ -218,11 +218,11 @@ The following results were obtained from the five-fold cross-validation experime
 
 | Candidate configuration | CV ROC-AUC |
 |---|---:|
-| Logistic Regression | **0.8453** |
-| Random Forest (Logistic Preprocessor) | 0.8118 |
-| Random Forest (Tree Preprocessor) | 0.8114 |
-| Decision Tree (Tree Preprocessor) | 0.6984 |
-| Decision Tree (Logistic Preprocessor) | 0.6963 |
+| Logistic Regression | **0.8501** |
+| Random Forest (Tree Preprocessor) | 0.8214 |
+| Random Forest (Logistic Preprocessor) | 0.8210 |
+| Decision Tree (Logistic Preprocessor) | 0.7008 |
+| Decision Tree (Tree Preprocessor) | 0.7008 |
 
 **Observations**
 
@@ -236,7 +236,7 @@ Based on these results, Logistic Regression was selected as the final candidate 
 
 Logistic Regression was selected based on the following considerations:
 
-- **Predictive performance:** Achieved the highest cross-validation ROC-AUC of 0.8453.
+- **Predictive performance:** Achieved the highest cross-validation ROC-AUC of 0.8501.
 - **Interpretability:** Provides coefficient-based insights into feature associations, supporting communication with HR stakeholders.
 - **Probability estimates:** Allows attrition risk to be evaluated using configurable classification thresholds.
 - **Model complexity:** Provides a practical balance between predictive performance, computational efficiency, and interpretability.
@@ -264,24 +264,24 @@ The threshold was optimized using `TunedThresholdClassifierCV` with stratified f
 | Optimization metric | F2-score |
 | Cross-validation folds | 5 |
 | Thresholds evaluated | 100 |
-| Selected threshold | 0.2119 |
-| Cross-validation F2-score | 0.6438 |
+| Selected threshold | 0.17143 |
+| Cross-validation F2-score | 0.6527 |
 
 **Held-Out Test Evaluation**
 
-The final model was evaluated on the untouched test set containing 294 observations, including 47 actual attrition cases.
+The final model was evaluated on the untouched test set containing 294 observations, including 47 actual attrition cases (recorded in `artifacts/metrics.json`).
 
-| Metric | Default (0.50) | Tuned (0.2119) |
+| Metric | Default (0.50) | Tuned (0.1714) |
 |---|---:|---:|
-| ROC-AUC | 0.8121 | 0.8121 |
-| PR-AUC | 0.5762 | 0.5762 |
-| Accuracy | 87.41% | 80.61% |
-| Precision | 65.63% | 42.65% |
-| Recall | 44.68% | 61.70% |
-| F1-score | 0.5316 | 0.5043 |
-| F2-score | 0.4773 | 0.5664 |
+| ROC-AUC | 0.8153 | 0.8153 |
+| PR-AUC | 0.5743 | 0.5743 |
+| Accuracy | 86.73% | 76.87% |
+| Precision | 62.50% | 37.35% |
+| Recall | 42.55% | 65.96% |
+| F1-score | 0.5063 | 0.4769 |
+| F2-score | 0.4545 | 0.5720 |
 
-The tuned threshold improved attrition recall from 44.68% to 61.70%, identifying 29 of the 47 actual attrition cases compared with 21 at the default threshold.
+The tuned threshold improved attrition recall from 42.55% to 65.96%, identifying 31 of the 47 actual attrition cases compared with 20 at the default threshold.
 
 This improvement came at the cost of lower precision and accuracy, reflecting the trade-off between identifying more potential attrition cases and generating additional false positives.
 
@@ -289,9 +289,9 @@ The threshold adjustment does not change ROC-AUC or PR-AUC because these metrics
 
 ### 1.9 Final Selection
 
-Logistic Regression with scaled preprocessing was selected as the final model, achieving a cross-validation ROC-AUC of 0.8453.
+Logistic Regression with scaled preprocessing was selected as the final model, achieving a cross-validation ROC-AUC of 0.8501.
 
-A separate threshold optimization step selected 0.2119 using the F2-score objective.
+A separate threshold optimization step selected 0.17143 using the F2-score objective.
 
 This combination provides a reasonable balance between predictive discrimination, interpretability, and recall-oriented decision-making for the employee attrition use case.
 

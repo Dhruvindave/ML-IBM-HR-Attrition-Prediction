@@ -1,0 +1,35 @@
+name: Automated Tests and Docker Validation
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  test:
+    name: Pytest Suite & Docker Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install application and testing dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-app.txt pytest pytest-cov
+
+      - name: Run pytest suite with coverage
+        run: pytest -v --cov=src --cov-report=term-missing
+
+      - name: Validate Docker image build
+        run: docker build -t hr-attrition-test .

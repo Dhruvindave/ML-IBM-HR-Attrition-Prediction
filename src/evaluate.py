@@ -5,7 +5,7 @@ Model evaluation utilities and CLI evaluator for the IBM HR Attrition pipeline.
 
 Run directly or as a module:
     python -m src.evaluate
-    python -m src.evaluate --model-path final_attrition_pipeline.joblib --threshold 0.23
+    python -m src.evaluate --model-path final_attrition_pipeline.joblib --threshold 0.1714
 """
 
 from __future__ import annotations

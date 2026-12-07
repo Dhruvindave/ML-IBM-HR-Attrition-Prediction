@@ -49,3 +49,19 @@ What I am thinking
             1) what's their income
             2) What's their education and education-num
             3) what's their occupation
+
+
+
+
+Tasks I am thinking for Michelin:
+
+1. ✅ Defining the Business thing (remaining) and Documentation
+2. Feature selection task. (because this project has nearly 35 columns) so reducing it will be helpful
+3. Automated test case
+4. Introduce Inferential statistics (not only the Descriptive stats) to support decisions
+5. Test multicolinearity for LogisticRegression (using regularation like Lasso (L1) or ElasticNet) or Add HistGradientBoostingClassifier in CV to test multicolinearity
+6. Add CI workflows and peer review artifacts 
+
+
+Not satisfied by this project:
+1. KPI metrics
