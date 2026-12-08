@@ -29,7 +29,9 @@ jobs:
           pip install -r requirements-app.txt pytest pytest-cov
 
       - name: Run pytest suite with coverage
-        run: pytest -v --cov=src --cov-report=term-missing
+        run: |
+          export PYTHONPATH=.
+          pytest -v --cov=src --cov-report=term-missing
 
       - name: Validate Docker image build
         run: docker build -t hr-attrition-test .
