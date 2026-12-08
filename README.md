@@ -1,6 +1,6 @@
 # IBM HR Attrition Prediction
 
-An end-to-end machine learning project that predicts employee attrition risk on the IBM HR Analytics dataset (`N = 1,470`, `16.12%` attrition prevalence). It spans exploratory data analysis, reproducible feature engineering inside a `scikit-learn` `Pipeline`, stratified cross-validation model selection, F2-oriented decision threshold tuning, and a containerized Streamlit risk-scoring dashboard.
+An end-to-end machine learning project that predicts employee attrition risk on the IBM HR Analytics dataset (`N = 1,470`, `16.12%` attrition prevalence). It spans exploratory data analysis, reproducible feature engineering inside a `scikit-learn` `Pipeline`, stratified cross-validation model selection, F2-oriented decision threshold tuning, and a containerized Streamlit risk-scoring dashboard deployed on AWS.
 
 **[🚀 Live Demo](https://tinyurl.com/v78ebmmj)** · **[GitHub Repository](https://github.com/Dhruvindave/ML-IBM-HR-Attrition-Prediction)**
 
@@ -11,8 +11,8 @@ An end-to-end machine learning project that predicts employee attrition risk on 
 - **Single-Source Feature Engineering (`src/features.py`):** `engineer_features()` is wrapped in a `FunctionTransformer` inside the serialized `scikit-learn` `Pipeline`, eliminating training-serving skew and safely handling `YearsAtCompany == 0` new hires.
 - **Reproducible CLI Training & Evaluation (`src/train.py`, `src/evaluate.py`):** Automated 80/20 stratified train/test split, 5-fold stratified `GridSearchCV` model selection (optimizing ROC-AUC strictly on CV), `TunedThresholdClassifierCV` threshold optimization (optimizing F2-score), and JSON metric reporting (`artifacts/metrics.json`).
 - **Leakage-Free Preprocessing:** `ColumnTransformer` with missing-value imputation (`SimpleImputer`), scaling (`StandardScaler` for linear models), and `OneHotEncoder(handle_unknown="ignore")`, fit strictly on training folds.
-- **Interactive Streamlit Risk Predictor (`app.py`):** Dark-themed UI with risk probability gauge, relative risk vs. dataset baseline, per-employee log-odds feature attribution (`LR coefficient × transformed feature`), and cohort benchmarks.
-- **Containerized Deployment (`Dockerfile`, `docker-compose.yml`):** Multi-stage `python:3.12-slim` image running as non-root `appuser` with a read-only root filesystem, healthcheck (`/_stcore/health`), and resource limits on port `8504`.
+- **Interactive Streamlit Risk Predictor (`app.py`):** Dark-themed UI with an uncalibrated model-estimated attrition score, relative score vs. dataset baseline, per-employee log-odds feature attribution (`LR coefficient × transformed feature`), and cohort benchmarks. The score is not a calibrated probability of future departure.
+- **Containerized AWS Deployment (`Dockerfile`, `docker-compose.yml`):** Multi-stage `python:3.12-slim` image running as non-root `appuser` with a read-only root filesystem, healthcheck (`/_stcore/health`), and resource limits on port `8504`. The application is deployed on AWS and publicly accessible through the live demo.
 
 ---
 
@@ -45,7 +45,9 @@ ML-IBM-HR-Attrition-Prediction/
 
 ## Model Comparison & Evaluation
 
-All candidate pipelines are evaluated via **Stratified 5-Fold Cross-Validation** (`random_state=42`) on the training split (`n = 1,176`) optimizing **ROC-AUC**. Authoritative metrics and tuned thresholds are persisted in [`artifacts/metrics.json`](artifacts/metrics.json) and consumed dynamically by `src/evaluate.py` and `app.py`.
+All candidate pipelines are evaluated via **Stratified 5-Fold Cross-Validation** (`random_state=42`) on the training split (`n = 1,176`), optimizing **ROC-AUC** for model selection. The selected Logistic Regression model is subsequently evaluated on an independent held-out test set. Threshold optimization is performed using `TunedThresholdClassifierCV`, optimizing **F2-score** through cross-validation.
+
+Authoritative metrics and tuned thresholds are persisted in [`artifacts/metrics.json`](artifacts/metrics.json) and consumed dynamically by `src/evaluate.py` and `app.py`.
 
 ### Cross-Validation Model Selection
 
@@ -59,21 +61,23 @@ All candidate pipelines are evaluated via **Stratified 5-Fold Cross-Validation**
 
 ### Held-Out Test Performance (`n = 294`, `47` attrition cases)
 
-Because missing an actual leaver (False Negative) is typically costlier than a proactive retention check-in (False Positive), the decision threshold was tuned via 5-fold `TunedThresholdClassifierCV` optimizing **F2-score** (`tuned_threshold = 0.17143`, CV `F2 = 0.6527`).
+Missing an actual leaver (False Negative) may be more consequential than conducting an unnecessary retention check-in (False Positive). Therefore, the decision threshold was tuned using 5-fold `TunedThresholdClassifierCV`, optimizing **F2-score** (`tuned_threshold = 0.17143`, CV `F2 = 0.6527`).
 
-| Metric | Default Threshold (`0.5000`) | Tuned F2 Threshold (`0.1714`) |
+| Metric | Default Threshold (`0.5000`) | Tuned F2 Threshold (`0.17143`) |
 | --- | ---: | ---: |
-| **ROC-AUC** | 0.8153 | **0.8153** |
-| **PR-AUC** | 0.5743 | **0.5743** |
-| **Accuracy** | 86.73% | 76.87% |
-| **Precision (Attrition)** | 62.50% | 37.35% |
+| **ROC-AUC** | **0.8153** | **0.8153** |
+| **PR-AUC** | **0.5743** | **0.5743** |
+| Accuracy | 86.73% | 76.87% |
+| Precision (Attrition) | 62.50% | 37.35% |
 | **Recall (Attrition)** | 42.55% (`20/47`) | **65.96% (`31/47`)** |
-| **F1-score** | 0.5063 | 0.4769 |
+| F1-score | 0.5063 | 0.4769 |
 | **F2-score** | 0.4545 | **0.5720** |
-| **Log Loss** | 0.3551 | 0.3551 |
-| **Brier Score** | 0.1002 | 0.1002 |
+| Log Loss | 0.3551 | 0.3551 |
+| Brier Score | 0.1002 | 0.1002 |
 
 At the tuned `0.17143` threshold, the test confusion matrix is `TN=195, FP=52, FN=16, TP=31`.
+
+**Interpretation:** Threshold tuning increases recall from `42.55%` to `65.96%`, identifying 11 additional attrition cases out of 47. This comes at the cost of lower precision (`62.50%` to `37.35%`) and lower accuracy. ROC-AUC and PR-AUC remain unchanged because they evaluate ranking performance rather than predictions at a particular classification threshold. Log Loss and Brier Score also remain unchanged because the underlying predicted scores are unchanged.
 
 ---
 
@@ -165,7 +169,7 @@ pytest --cov=src --cov-report=term-missing
 - [`tests/test_features.py`](tests/test_features.py): `engineer_features()` tenure ratio math, zero-tenure (`YearsAtCompany == 0`) `0.0` ratio safety, `AgeGroup` bin boundaries, `OverTime` interaction flags, schema selection (`FINAL_SELECTED_FEATURES`), immutability, and idempotency.
 - [`tests/test_model_utils.py`](tests/test_model_utils.py): `build_employee_record()` single-row DataFrame construction, dataset-level default imputation, explicit UI override preservation, dtypes, and invalid-input handling.
 - [`tests/test_preprocessing.py`](tests/test_preprocessing.py): `get_feature_groups()` and `build_preprocessor()` integration via `FunctionTransformer`, unseen categorical handling (`OneHotEncoder(handle_unknown="ignore")`), missing-value imputation, and train/inference transformation consistency.
-- [`tests/test_inference.py`](tests/test_inference.py): Pipeline serialization round-trip consistency, single/batch probability bounds and class predictions, `resolve_threshold()` / `evaluate_pipeline()` threshold behavior, and `app.py` tuned risk-tier logic (`ATTRITION_THRESHOLD`, `get_risk_tier()`, `get_top_drivers()`).
+- [`tests/test_inference.py`](tests/test_inference.py): Pipeline serialization round-trip consistency, single/batch score bounds and class predictions, `resolve_threshold()` / `evaluate_pipeline()` threshold behavior, and `app.py` tuned risk-tier logic (`ATTRITION_THRESHOLD`, `get_risk_tier()`, `get_top_drivers()`).
 - [`tests/test_training.py`](tests/test_training.py): `build_model_pipeline()`, `get_candidate_specs()`, `train_and_evaluate()` orchestration (with `GridSearchCV` mocked) on synthetic data, artifact creation, metrics JSON schema, and `random_state` determinism.
 
 ### GitHub Actions CI
@@ -185,7 +189,7 @@ pytest --cov=src --cov-report=term-missing
 - **Data & Numerics:** Pandas, NumPy
 - **Machine Learning:** scikit-learn (`Pipeline`, `ColumnTransformer`, `FunctionTransformer`, `GridSearchCV`, `TunedThresholdClassifierCV`), joblib
 - **Visualization & UI:** Streamlit, Plotly, Matplotlib, Seaborn
-- **Packaging:** Docker, Docker Compose
+- **Packaging & Deployment:** Docker, Docker Compose, AWS
 
 ---
 
@@ -193,6 +197,7 @@ pytest --cov=src --cov-report=term-missing
 
 - **Dataset Provenance & Licensing:** Uses a redistributed copy (`src/data/employee_attrition.csv`) of the fictional **IBM HR Analytics Employee Attrition & Performance** dataset (`WA_Fn-UseC_-HR-Employee-Attrition.csv`), created by IBM data scientists for IBM Watson Analytics. Because the original IBM Watson Analytics Community portal is retired, primary IBM license terms remain unverified; public mirrors ([Kaggle](https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset), [IBM/employee-attrition-aif360](https://github.com/IBM/employee-attrition-aif360)) list the CSV under ODbL/DbCL. Full provenance and data-relevance analysis is documented in [`docs/problem_specification.md`](docs/problem_specification.md).
 - **Synthetic Cross-Sectional Snapshot:** The IBM HR Analytics dataset is a static synthetic dataset without hire/exit timestamps or distinction between voluntary resignation and involuntary turnover, and does not represent Michelin or any real organization's workforce.
-- **Uncalibrated Model Scores:** Predicted values are uncalibrated `predict_proba` scores used with an F2-tuned decision threshold (`0.17143`), not calibrated probabilities of future departure.
+- **Uncalibrated Model Scores:** Predicted values are uncalibrated `predict_proba` scores used with an F2-tuned decision threshold (`0.17143`), not calibrated probabilities of future departure. The threshold is specific to this project's evaluation objective and is not a universal HR risk boundary.
 - **Non-Causal Explanations:** Log-odds feature contributions reflect learned model associations, not causal impact.
 - **Demographic Attributes:** The raw dataset includes `Age`, `Gender`, and `MaritalStatus`; this project is intended for educational and exploratory analysis only and must not be used as an automated employment decision tool.
+- **Human Oversight:** Model outputs should not be used as the sole basis for decisions about employees. Any real-world application would require appropriate organizational validation, fairness assessment, governance, and human oversight.
